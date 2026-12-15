@@ -1,0 +1,36 @@
+@startuml c1_context
+!include <C4/C4_Context>
+skinparam defaultFontName Arial
+skinparam dpi 150
+skinparam nodesep 15
+skinparam ranksep 35
+skinparam rectangle {
+  FontSize 17
+}
+skinparam arrow {
+  FontSize 15
+}
+HIDE_STEREOTYPE()
+title C1. Контекст пилота HLT-01
+
+Person(patient, "Пациент", "участник пилотного сегмента")
+Person(recipient, "Врач / страховая", "получатель доступа к одному результату")
+Person(operator, "Оператор клиники", "разбирает спорные сопоставления")
+
+System(app, "Медицинское приложение", "результаты анализов и управление доступом к ним (граница инициативы)")
+
+System_Ext(lis, "ЛИС лаборатории", "пилотный источник результатов")
+System_Ext(mis, "МИС клиники", "пациенты и направления")
+System_Ext(ntf, "Сервис уведомлений", "push и SMS, существующий")
+System_Ext(aud, "Audit log", "журнал действий, существующий")
+System_Ext(an, "Продуктовая аналитика", "метрики пилота, существующая")
+
+Rel_D(patient, app, "смотрит результаты, выдает и отзывает доступ")
+Rel_D(recipient, app, "открывает один результат по ссылке и коду")
+Rel_D(operator, app, "подтверждает или отклоняет сопоставление")
+Rel_R(lis, app, "результат, статус, исправленная версия")
+Rel_R(app, mis, "запрос пациента по направлению")
+Rel_D(app, ntf, "уведомление без медицинских данных, код для получателя")
+Rel_D(app, aud, "события получения, просмотра и доступа")
+Rel_D(app, an, "события без медицинских данных")
+@enduml

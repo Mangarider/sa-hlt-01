@@ -1,0 +1,45 @@
+@startuml c2_variant_a
+!include <C4/C4_Container>
+skinparam defaultFontName Arial
+skinparam dpi 150
+skinparam nodesep 15
+skinparam ranksep 35
+skinparam rectangle {
+  FontSize 17
+}
+skinparam arrow {
+  FontSize 15
+}
+HIDE_STEREOTYPE()
+title C2. Вариант А: доработка текущего backend, результаты читаются из ЛИС по запросу
+
+Person(patient, "Пациент")
+Person(recipient, "Врач / страховая")
+
+System_Boundary(b, "Медицинское приложение") {
+  Container(mob, "Мобильное приложение", "существующее", "список и карточка результата, доступы")
+  Container(web, "Веб-страница получателя", "новая", "один результат по ссылке и коду")
+  Container(api, "API приложения", "существующий + новый модуль", "проксирует результаты из ЛИС, хранит только доступы")
+  ContainerDb(db, "БД приложения", "существующая", "профиль, доступы, связка с МИС")
+}
+
+System_Ext(lis, "ЛИС лаборатории", "API поиска результатов по пациенту")
+System_Ext(mis, "МИС клиники", "пациенты и направления")
+System_Ext(ntf, "Сервис уведомлений", "push и SMS")
+System_Ext(aud, "Audit log")
+
+Rel_D(patient, mob, "смотрит, делится, отзывает", "UI")
+Rel_D(recipient, web, "ссылка и код", "браузер, HTTPS")
+Rel_D(mob, api, "результаты, доступы", "sync REST")
+Rel_D(web, api, "токен, код", "sync REST")
+Rel_L(api, db, "чтение, запись", "sync")
+Rel_D(api, lis, "результаты пациента, поиск новых", "sync REST при открытии; batch-опрос раз в N минут")
+Rel_D(api, mis, "ID пациента в МИС", "sync REST")
+Rel_D(api, ntf, "уведомление, SMS с кодом", "async")
+Rel_D(api, aud, "события", "async")
+Lay_R(patient, recipient)
+Lay_R(mob, web)
+Lay_R(mis, ntf)
+Lay_R(ntf, aud)
+Lay_R(aud, lis)
+@enduml

@@ -1,0 +1,71 @@
+@startuml c2_variant_b
+!include <C4/C4_Container>
+skinparam defaultFontName Arial
+skinparam dpi 150
+skinparam nodesep 15
+skinparam ranksep 35
+skinparam rectangle {
+  FontSize 17
+}
+skinparam arrow {
+  FontSize 15
+}
+HIDE_STEREOTYPE()
+title C2. Вариант Б (выбран): собственный контур результатов с асинхронным приемом
+
+Person(patient, "Пациент")
+Person(recipient, "Врач / страховая")
+Person(operator, "Оператор клиники")
+System_Ext(lis, "ЛИС лаборатории", "пилотный источник")
+
+System_Boundary(b, "Медицинское приложение") {
+  Container(mob, "Мобильное приложение", "существующее", "список и карточка результата, доступы")
+  Container(web, "Веб-страница получателя", "новая", "один результат по ссылке и коду")
+  Container(ops, "Панель оператора", "существующая", "задачи ручного сопоставления")
+  Container(adp, "Адаптер лаборатории", "новый", "проверка формата, приведение к модели")
+  Container(api, "API приложения", "существующий", "вход, профиль, feature flag пилота")
+  Container(acc, "Сервис доступов", "новый", "выдача, проверка, отзыв, истечение")
+  ContainerDb(accdb, "БД доступов", "новая", "доступы и коды")
+  ContainerQueue(q, "Очередь приема", "новая", "сообщения о результатах")
+  ContainerDb(resdb, "БД результатов", "новая", "результаты, версии, задачи")
+  Container(res, "Сервис результатов", "новый", "сопоставление, версии, публикация")
+}
+
+System_Ext(mis, "МИС клиники", "пациенты и направления")
+System_Ext(ntf, "Сервис уведомлений", "push и SMS")
+System_Ext(aud, "Audit log")
+System_Ext(an, "Продуктовая аналитика")
+
+Rel_D(patient, mob, "смотрит, делится, отзывает", "UI")
+Rel_D(recipient, web, "ссылка и код", "браузер, HTTPS")
+Rel_D(operator, ops, "разбирает задачи", "UI, manual")
+Rel_D(lis, adp, "результат, статус, версия", "async push, ответ 202; batch-сверка раз в сутки")
+
+Rel_D(mob, api, "результаты, доступы", "sync REST")
+Rel_D(web, acc, "токен, код", "sync REST")
+Rel_D(adp, q, "ResultReceived", "async")
+Rel_R(api, acc, "создать, отозвать", "sync REST")
+Rel_R(acc, accdb, "чтение, запись", "sync")
+
+Rel_D(api, res, "список, карточка", "sync REST")
+Rel_D(acc, res, "текущая версия", "sync REST")
+Rel_D(ops, res, "задачи, решения", "manual + sync REST")
+Rel_D(q, res, "ResultReceived", "async, at-least-once")
+Rel_L(res, resdb, "чтение, запись", "sync")
+Rel_R(res, mis, "пациент по направлению", "sync REST")
+
+Rel_D(res, ntf, "новый / исправлен, push пациенту", "async")
+Rel_D(acc, ntf, "SMS с кодом", "async")
+Rel_D(res, aud, "события", "async")
+Rel_D(acc, aud, "события", "async")
+Rel_D(res, an, "события без медицинских данных", "async")
+
+Lay_R(patient, recipient)
+Lay_R(recipient, operator)
+Lay_R(operator, lis)
+Lay_R(mob, web)
+Lay_R(web, ops)
+Lay_R(ops, adp)
+Lay_R(ntf, aud)
+Lay_R(aud, an)
+@enduml

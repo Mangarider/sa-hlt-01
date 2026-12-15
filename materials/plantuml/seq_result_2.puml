@@ -1,0 +1,23 @@
+@startuml seq_result_2
+!include seq_common.iuml
+title Ключевой сценарий, часть 2: уведомление и просмотр пациентом
+
+participant "Сервис\nуведомлений" as NTF
+actor "Пациент" as PAT
+participant "Мобильное\nприложение" as MOB
+participant "API\nприложения" as API
+participant "Сервис\nрезультатов" as RES
+participant "Audit\nlog" as AUD
+
+autonumber 17
+NTF -> PAT : push «Готов результат анализа» или «Результат исправлен»\n<color:#1A56B0><i>push, внешний канал</i></color>
+PAT -> MOB : открыть уведомление
+MOB -> API : GET /lab-results/{result_id}\n<color:#1A56B0><i>sync REST, токен сессии</i></color>
+API -> API : проверить сессию и feature flag пилота
+API -> RES : GET /results/{result_id}, patient_id из сессии\n<color:#1A56B0><i>sync REST</i></color>
+RES -> RES : проверить владельца, взять версию с is_current = true
+RES --> API : карточка: название, дата, источник, статус, признак исправления, items
+RES -> AUD : ResultViewed(patient_id, result_id, version_no, time)\n<color:#1A56B0><i>async</i></color>
+API --> MOB : карточка результата
+MOB --> PAT : результат со статусом «предварительный», «финальный» или «исправлен»
+@enduml

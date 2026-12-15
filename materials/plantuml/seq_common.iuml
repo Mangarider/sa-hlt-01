@@ -1,0 +1,17 @@
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam dpi 150
+skinparam responseMessageBelowArrow true
+skinparam sequenceMessageAlign left
+skinparam maxMessageSize 170
+skinparam ParticipantPadding 2
+skinparam shadowing false
+skinparam sequence {
+  ParticipantBackgroundColor #EEF2FB
+  ParticipantBorderColor #5B6B8C
+  LifeLineBorderColor #8A94A6
+  ActorBorderColor #5B6B8C
+  ActorBackgroundColor #EEF2FB
+  GroupBorderColor #5B6B8C
+}
+hide footbox

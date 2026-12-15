@@ -1,0 +1,41 @@
+@startuml seq_result_1
+!include seq_common.iuml
+title Ключевой сценарий, часть 1: прием, сопоставление и публикация результата
+
+participant "ЛИС\nлаборатории" as LIS
+participant "Адаптер\nлаборатории" as ADP
+participant "Сервис\nрезультатов" as RES
+participant "МИС\nклиники" as MIS
+participant "Панель\nоператора" as OPS
+participant "Audit\nlog" as AUD
+participant "Сервис\nуведомлений" as NTF
+
+autonumber
+LIS -> ADP : LabResultMessage(message_id, external_result_id, version_no, status, order_number, ФИО, дата рождения, items)\n<color:#1A56B0><i>async: HTTPS push</i></color>
+activate ADP
+ADP -> ADP : проверить формат и пилотный источник
+ADP -> RES : ResultReceived(message_id, source_code, результат)\n<color:#1A56B0><i>async: Очередь приема, at-least-once</i></color>
+ADP --> LIS : 202 Accepted(message_id)\n<color:#1A56B0><i>после записи в очередь</i></color>
+deactivate ADP
+activate RES
+RES -> RES : проверить дубль в inbound_message
+alt повторная доставка той же версии
+  RES -> RES : подтвердить сообщение, данные не менять
+else новая версия
+  RES -> MIS : GET /orders/{order_number}/patient\n<color:#1A56B0><i>sync REST, таймаут и повторы</i></color>
+  MIS --> RES : mis_patient_id, ФИО, дата рождения
+  RES -> RES : найти patient_link, сверить ФИО и дату рождения
+  alt один пациент пилота, данные совпали
+    RES -> RES : сохранить lab_result, result_version, result_item; у прошлой версии is_current = false
+  else 0 или 2+ кандидата, расхождение данных или МИС не ответила
+    RES -> RES : publication_status = pending_match
+    RES -> OPS : match_task(result_id, reason, кандидаты)\n<color:#1A56B0><i>manual: задача оператору клиники</i></color>
+    OPS -> OPS : оператор сверяет направление и данные пациента
+    OPS -> RES : решение(match_task_id, patient_id или отказ)\n<color:#1A56B0><i>sync REST</i></color>
+    note over RES, OPS : при отказе результат не публикуется, шаги 15-16 не выполняются
+  end
+  RES -> AUD : ResultReceived, ResultMatched, ResultPublished(result_id, version_no, patient_id, actor, outcome, time)\n<color:#1A56B0><i>async</i></color>
+  RES -> NTF : SendNotification(patient_id, event_type: result_new или result_corrected), без названия анализа и значений\n<color:#1A56B0><i>async</i></color>
+end
+deactivate RES
+@enduml

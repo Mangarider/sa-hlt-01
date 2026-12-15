@@ -1,0 +1,153 @@
+@startuml erd
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam dpi 150
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 40
+skinparam ranksep 50
+hide circle
+hide empty members
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #5B6B8C
+  HeaderBackgroundColor #EEF2FB
+  ArrowColor #444444
+}
+skinparam package {
+  BorderColor #8A94A6
+  FontStyle bold
+}
+title ERD пилота: результаты анализов и внешние доступы
+
+package "БД результатов (Сервис результатов)" {
+  entity "lab_source" as lab_source {
+    * id : UUID <<PK>>
+    --
+    * code : VARCHAR(32) <<UK>>
+    * name : VARCHAR(200)
+    * message_format : VARCHAR(32)
+    * is_active : BOOLEAN
+  }
+  entity "inbound_message" as inbound_message {
+    * id : UUID <<PK>>
+    --
+    * source_id : UUID <<FK>>
+    * message_id : VARCHAR(64)
+    * external_result_id : VARCHAR(64)
+    * version_no : INT
+    * payload_hash : CHAR(64)
+    * processing_status : VARCHAR(16)
+    error_code : VARCHAR(32)
+    * received_at : TIMESTAMP
+  }
+  entity "patient_link" as patient_link {
+    * patient_id : UUID <<PK>>
+    --
+    * mis_patient_id : VARCHAR(64) <<UK>>
+    * pilot_segment : VARCHAR(32)
+    * is_active : BOOLEAN
+    * linked_at : TIMESTAMP
+  }
+  entity "lab_result" as lab_result {
+    * id : UUID <<PK>>
+    --
+    * source_id : UUID <<FK>>
+    * external_result_id : VARCHAR(64)
+    patient_id : UUID <<FK>>
+    * order_number : VARCHAR(64)
+    * test_name : VARCHAR(255)
+    collected_at : TIMESTAMP
+    * publication_status : VARCHAR(16)
+    published_at : TIMESTAMP
+    * created_at : TIMESTAMP
+  }
+  entity "result_version" as result_version {
+    * id : UUID <<PK>>
+    --
+    * result_id : UUID <<FK>>
+    * inbound_message_id : UUID <<FK, UK>>
+    * version_no : INT
+    * status : VARCHAR(20)
+    * is_current : BOOLEAN
+    replaces_version_id : UUID <<FK>>
+    * issued_at : TIMESTAMP
+    * received_at : TIMESTAMP
+  }
+  entity "result_item" as result_item {
+    * id : UUID <<PK>>
+    --
+    * version_id : UUID <<FK>>
+    * code : VARCHAR(32)
+    * name : VARCHAR(255)
+    value_num : NUMERIC(14,4)
+    value_text : VARCHAR(255)
+    unit : VARCHAR(32)
+    ref_low : NUMERIC(14,4)
+    ref_high : NUMERIC(14,4)
+    ref_text : VARCHAR(255)
+    abnormal_flag : VARCHAR(8)
+  }
+  entity "match_task" as match_task {
+    * id : UUID <<PK>>
+    --
+    * result_id : UUID <<FK>>
+    * reason : VARCHAR(32)
+    * status : VARCHAR(16)
+    resolved_patient_id : UUID <<FK>>
+    resolved_by : UUID
+    * created_at : TIMESTAMP
+    resolved_at : TIMESTAMP
+  }
+  entity "notification" as notification {
+    * id : UUID <<PK>>
+    --
+    * patient_id : UUID <<FK>>
+    * version_id : UUID <<FK>>
+    * event_type : VARCHAR(20)
+    * status : VARCHAR(16)
+    * created_at : TIMESTAMP
+    sent_at : TIMESTAMP
+  }
+}
+
+package "БД доступов (Сервис доступов)" {
+  entity "access_grant" as access_grant {
+    * id : UUID <<PK>>
+    --
+    * result_id : UUID
+    * patient_id : UUID
+    * recipient_type : VARCHAR(16)
+    * recipient_phone_enc : VARCHAR(255)
+    * token_hash : CHAR(64) <<UK>>
+    * status : VARCHAR(16)
+    * consent_at : TIMESTAMP
+    * created_at : TIMESTAMP
+    * expires_at : TIMESTAMP
+    revoked_at : TIMESTAMP
+  }
+  entity "otp_challenge" as otp_challenge {
+    * id : UUID <<PK>>
+    --
+    * grant_id : UUID <<FK>>
+    * code_hash : CHAR(64)
+    * attempts_left : SMALLINT
+    * created_at : TIMESTAMP
+    * expires_at : TIMESTAMP
+    confirmed_at : TIMESTAMP
+  }
+}
+
+lab_source ||--o{ inbound_message
+lab_source ||--o{ lab_result
+patient_link |o--o{ lab_result
+lab_result ||--|{ result_version
+inbound_message ||--o| result_version
+result_version ||--o{ result_item
+lab_result ||--o{ match_task
+patient_link |o--o{ match_task
+patient_link ||--o{ notification
+result_version ||--o{ notification
+lab_result ||..o{ access_grant : логическая связь\nмежду БД
+access_grant ||--o{ otp_challenge
+@enduml
